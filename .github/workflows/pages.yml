@@ -22,16 +22,10 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf _site
-          mkdir -p _site/demo _site/extension
-          # Root landing page → demo (works on github.io project path and custom domain)
-          cp index.html _site/index.html
-          cp .nojekyll _site/.nojekyll
-          # CNAME stays in the git repo for domain attachment; publishing it in the
-          # Pages artifact makes github.io/printability/ 404 (GitHub custom-domain quirk).
-          # Custom domain is set via the Pages API after deploy.
-          cp demo/index.html demo/demo.css demo/demo.js demo/mic-worklet.js _site/demo/
-          cp extension/logic.js _site/extension/logic.js
-          cp extension/mic-worklet.js _site/extension/mic-worklet.js
+          mkdir -p _site/demo
+          cp index.html home.css home.js printability-*.webp .nojekyll _site/
+          # Preserve bookmarks to the retired simulator.
+          echo '<!doctype html><html lang="en"><meta charset="utf-8"><title>Printability</title><meta http-equiv="refresh" content="0;url=../"><a href="../">View Printability</a></html>' > _site/demo/index.html
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site

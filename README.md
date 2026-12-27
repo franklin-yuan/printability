@@ -4,9 +4,9 @@
 
 Printability is a HackGT 13 prototype for people using shared 3D-printing spaces. It combines a Chrome extension for 3DPrinterOS, optional conversational guidance, and physical status lights so users can choose a suitable printer without having to interpret a whole printer farm themselves.
 
-[Try the interactive demo](https://printability.tech) · [Read the project story](https://devpost.com/software/printability) · [Hardware setup](firmware/README.md)
+[See the project photos](https://printability.tech) · [Read the project story](https://devpost.com/software/printability) · [Hardware setup](firmware/README.md)
 
-> The public demo uses simulated printers. The extension reads a signed-in 3DPrinterOS dashboard. Both can connect to the local hardware helper. Printability prepares a review; it does **not** start a print.
+> The website shows the prototype in the Invention Studio. The extension reads a signed-in 3DPrinterOS dashboard. The local simulator and extension can connect to the hardware helper. Printability prepares a review; it does **not** start a print.
 
 ## What it does
 
@@ -17,23 +17,7 @@ Printability is a HackGT 13 prototype for people using shared 3D-printing spaces
 - **Ask Printability Voice:** use Grok Voice to find a matching printer, inspect a requested file, prepare its review, or highlight a machine. Voice is optional; printer matching and status colors use local rules.
 - **Connect the screen to the room:** optional RGB light modules show printer state, flash to identify a selected machine, and report physical out-of-service switches back to the dashboard.
 
-## Two ways to try it
-
-### 1. Explore the demo
-
-Open **[printability.tech](https://printability.tech)**. If the custom domain is unavailable, use the [GitHub Pages address](https://franklin-yuan.github.io/printability/).
-
-The demo runs without an account, extension, API key, or hardware. Explore the sample printer farm, change printer states, and try material/color matching. Without a configured local helper, voice interactions use a clearly labeled scripted sample rather than a live AI conversation.
-
-To serve the demo locally from the repository root:
-
-```sh
-python -m http.server 8000
-```
-
-Then open `http://localhost:8000/demo/`.
-
-### 2. Use the extension with 3DPrinterOS
+## Extension setup
 
 1. Clone or download this repository.
 2. In Chrome, open `chrome://extensions` and enable **Developer mode**.
@@ -70,6 +54,10 @@ Enter an **xAI API key** in the helper, save the connection, then explicitly sta
 
 The helper requests an ephemeral client secret, and the browser connects to Grok Voice over WebSocket. The current implementation does not use OpenAI for voice or analysis. The long-lived API key is not entered into the extension.
 
+### Local simulator
+
+The simulator uses sample printers and can run without hardware or an account. From the repository root, run `python -m http.server 8000 --bind 127.0.0.1` and open [the local demo](http://127.0.0.1:8000/demo/). The public site only hosts the project walkthrough.
+
 ### Demo with real lights or live voice
 
 Open the demo on the **same computer** as the helper. Pair it with the helper connection code, or explicitly enable **Allow booth demo page** in the helper, then choose **Connect lights** in the demo. The booth option lets the allowed demo origins use the local lights and request live voice credentials without pasting the connection code.
@@ -96,7 +84,7 @@ flowchart LR
 | [`demo/`](demo/) | Standalone simulated printer farm with optional local lights and live voice. |
 | [`helper/`](helper/) | Windows GUI, loopback HTTP bridge, xAI voice-token requests, and USB serial connection. |
 | [`firmware/`](firmware/) | ESP32-S3 gateway and ESP32-C3 module firmware. |
-| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Publishes the standalone demo to GitHub Pages. |
+| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Publishes the photo walkthrough to GitHub Pages. |
 
 ## Physical status lights
 

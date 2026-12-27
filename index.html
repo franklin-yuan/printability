@@ -1,17 +1,63 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Printability</title>
-  <meta http-equiv="refresh" content="0; url=demo/">
-  <link rel="canonical" href="https://printability.tech/demo/">
-  <script>
-    // Prefer same-origin demo/ so github.io/printability/ and printability.tech/ both land on the demo.
-    location.replace(new URL('demo/', location.href).href);
-  </script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Printability · Georgia Tech Invention Studio</title>
+<meta name="theme-color" content="#101a23">
+<meta name="description" content="How a Chrome extension and wireless lights help students find a free 3D printer at Georgia Tech’s Invention Studio. A HackGT 13 prototype.">
+<meta property="og:image" content="https://printability.tech/printability-farm.webp">
+<link rel="stylesheet" href="home.css">
+<script defer src="home.js"></script>
 </head>
 <body>
-  <p><a href="demo/">Open the Printability demo</a></p>
+<header>
+<a class="brand" href="./"><svg width="28" height="30" viewBox="0 0 34 36" aria-hidden="true"><path fill="currentColor" d="M1 9 17 1l16 8-16 8zM1 14l16 8 16-8v6l-16 8-16-8zM1 25l16 8 16-8v4l-16 7-16-7z"/></svg>Printability</a>
+<nav><a href="#workflow">How it works</a><a href="#hardware">Hardware</a><a href="https://github.com/franklin-yuan/printability">GitHub ↗</a></nav>
+</header>
+<main>
+<section class="hero">
+<img src="printability-farm.webp" alt="Two rows of 3D printers on orange shelving in the Invention Studio">
+<div class="intro">
+<small>Georgia Tech &nbsp; / &nbsp; HackGT 13</small>
+<h1>Printability</h1>
+<p>Find a free 3D printer with the right filament. Follow the light to the machine.</p>
+<a class="action" href="#workflow">How it works <span>↓</span></a>
+</div>
+</section>
+<section class="context">
+<small>Invention Studio<br>Atlanta, GA</small>
+<p>When a whole wall of printers looks the same, a machine name on a screen only gets you halfway there. We built a Chrome extension that pairs the Invention Studio’s printer dashboard with wireless lights on the racks.</p>
+</section>
+<section id="workflow">
+<small>Finding a printer</small>
+<h2>“I need blue PLA.”</h2>
+<div class="steps">
+<article><small>01 / Search</small><h3>Check the spools</h3><p>Choose a material and color or ask by voice. Printability reads the 3DPrinterOS dashboard and looks for a single spool that matches both.</p></article>
+<article><small>02 / Availability</small><h3>See the wait</h3><p>Idle machines come first. If the only match is busy, you can check the time left on its current job. Printers marked out of service drop out of the results.</p></article>
+<article><small>03 / Location</small><h3>Flash the light</h3><p>Select a printer to flash its LED strip. Once you find it, check the plate, nozzle and filament. You still start the print yourself in 3DPrinterOS.</p></article>
+</div>
+</section>
+<section id="hardware">
+<div class="copy"><small>Hardware</small><h2>On the rack</h2>
+<p>A USB gateway sends status updates to five wireless modules. Each has eight LEDs and a physical switch inside a laser-cut enclosure.</p>
+<p>Flip the switch when a printer breaks. Its light turns red and the module reports the fault back to the extension.</p>
+<ul><li>Free</li><li>Printing</li><li>Paused</li><li>Out of service</li><li>Offline</li></ul>
+</div>
+<div class="gallery">
+<figure><a href="printability-hub.webp"><img src="printability-hub.webp" alt="LED strip and switch mounted next to the orange gateway enclosure"></a><figcaption>01 / 03 &nbsp; Gateway and status light</figcaption></figure>
+<figure><a href="printability-module.webp"><img loading="lazy" src="printability-module.webp" alt="Eight illuminated LEDs and a switch on the front of a module"></a><figcaption>02 / 03 &nbsp; Printer module</figcaption></figure>
+<figure><a href="printability-inside.webp"><img loading="lazy" src="printability-inside.webp" alt="ESP32-C3 board and wiring inside the wooden housing"></a><figcaption>03 / 03 &nbsp; Inside the enclosure</figcaption></figure>
+<div id="controls" hidden><button aria-label="Previous photo">←</button><button aria-label="Next photo">→</button></div>
+</div>
+</section>
+<section class="build">
+<div><small>Open source</small><h2>Build your own</h2>
+<p>Start with the Chrome extension and a 3DPrinterOS account. For physical lights, add the Python helper, an ESP32-S3 gateway and ESP32-C3 modules.</p></div>
+<div class="links"><a class="action" href="https://github.com/franklin-yuan/printability#extension-setup">Extension setup <span>↗</span></a>
+<a class="action" href="https://github.com/franklin-yuan/printability/tree/main/firmware">Hardware guide <span>↗</span></a></div>
+</section>
+</main>
+<footer><a href="https://www.franklin-yuan.com/project-page/printability/">Franklin Yuan ↗</a><a href="https://devpost.com/software/printability">Project on Devpost ↗</a></footer>
 </body>
 </html>
