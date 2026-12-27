@@ -1,7 +1,23 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Printability microphone setup</title>
-<link rel="stylesheet" href="voice.css">
-<main><h1>Enable your microphone</h1><section class="card">
-<p>Allow microphone access for Printability in this tab, then return to the voice panel.</p>
-<button id="allow">Allow microphone</button>
-<p id="result" role="status">This checks access locally. No audio is saved or sent, and no AI session is started.</p>
-</section></main><script src="microphone.js"></script></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Printability · Microphone setup</title>
+  <link rel="stylesheet" href="voice.css">
+</head>
+<body>
+<main class="microphone">
+  <header>
+    <h1>Microphone setup</h1>
+    <p>Give Printability Voice permission to use your microphone.</p>
+  </header>
+  <section class="card" aria-label="Access check">
+    <p id="privacy">This check runs locally. It saves no audio and starts no paid session.</p>
+    <button id="allow" aria-describedby="privacy">Check microphone access</button>
+    <p id="result" role="status"></p>
+  </section>
+</main>
+<script src="microphone.js"></script>
+</body>
+</html>

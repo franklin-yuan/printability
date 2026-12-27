@@ -1,15 +1,22 @@
-const allow=document.getElementById('allow'),result=document.getElementById('result');
-allow.onclick=async()=>{
-  allow.disabled=true;
-  result.textContent='Choose Allow in Chrome’s microphone prompt.';
-  try{
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    stream.getTracks().forEach(track=>track.stop());
-    result.textContent='Microphone access works. Close this tab, return to Printability, and click Start Printability Voice. You can then speak naturally.';
-  }catch(error){
-    result.textContent=`${error.name}: ${error.message}. `+(error.name==='NotAllowedError'
-      ? 'Chrome still refused access in this tab. Check this Printability tab’s microphone permission; if Chrome is managed by your school, its policy may block access.'
-      : error.name==='NotFoundError'?'No microphone was found. Connect a microphone and try again.'
-      : 'Check that the microphone is available and try again.');
-  }finally{allow.disabled=false;}
+const allow = document.getElementById('allow');
+const result = document.getElementById('result');
+allow.onclick = async () => {
+  allow.disabled = true;
+  result.textContent = 'If Chrome asks for microphone access, choose Allow.';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach(track => track.stop());
+    allow.textContent = 'Check again';
+    result.textContent = 'Microphone access works. Close this tab and return to Printability Voice.';
+  } catch (error) {
+    allow.textContent = 'Try again';
+    const messages = {
+      NotAllowedError: 'Chrome blocked access. Check the microphone permission for this tab and your system privacy settings. On a managed computer, ask your administrator about microphone access.',
+      NotFoundError: 'No microphone found. Connect or enable a microphone, then try again.',
+      NotReadableError: 'Chrome could not read the microphone. Close other apps using it and try again.'
+    };
+    result.textContent = messages[error.name] || 'Could not check microphone access. Check the input device and its permissions, then try again.';
+  } finally {
+    allow.disabled = false;
+  }
 };

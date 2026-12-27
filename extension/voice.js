@@ -35,24 +35,85 @@ async function requireRequestedFile(args){
   }
   if(file.detailsAvailable===false){const error=Error('This file has no Details control on the dashboard.');error.silent=true;throw error;}
 }
-function status(s){$('status').textContent=s;document.body.dataset.voiceState=ready&&recording?'live':'off';}
-function line(who,text){const p=document.createElement('p');p.textContent=`${who}: ${text}`;$('transcript').append(p);while($('transcript').children.length>20)$('transcript').firstChild.remove();$('transcript').scrollTop=$('transcript').scrollHeight;}
+function status(s){
+  $('status').textContent=s;
+  document.body.dataset.voiceState=ready?(recording?'live':'muted'):'off';
+  $('start').disabled=$('start').hidden=starting||ready;
+  $('stop').disabled=$('stop').hidden=!starting&&!ready;
+  $('talk').hidden=!ready;
+  $('muted-note').hidden=!ready||recording||$('talk').disabled;
+  $('microphone-setup').hidden=starting||ready;
+  $('settings').hidden=starting||ready;
+}
+function line(who,text){
+  if(!text.trim())return;
+  $('example').hidden=true;
+  $('history').hidden=false;
+  const p=document.createElement('p'),speaker=document.createElement('strong');
+  speaker.textContent=who;
+  if(who==='You')p.dataset.user='';
+  p.append(speaker,text);
+  const transcript=$('transcript');
+  transcript.append(p);
+  while(transcript.childElementCount>20)transcript.firstChild.remove();
+  transcript.scrollTop=transcript.scrollHeight;
+}
 function send(e){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(e));}
 function respond(){if(!ready||responseActive)return;responseActive=true;send({type:'response.create',response:{modalities:['text','audio']}});}
 function message(text){send({type:'conversation.item.create',item:{type:'message',role:'user',content:[{type:'input_text',text}]}});}
 function clean(data){return JSON.parse(JSON.stringify(data,(key,value)=>typeof value==='string'?value.replace(/\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g,'[email]').replace(/https?:\/\/\S+/g,'[URL]').slice(0,3000):value));}
 function stopAudio(){for(const player of players){try{player.stop();}catch{}}players.clear();playAt=0;}
 function audio(b64){if(!ctx)return;const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),view=new DataView(bytes.buffer),buffer=ctx.createBuffer(1,Math.floor(bytes.length/2),24000),channel=buffer.getChannelData(0);for(let i=0;i<channel.length;i++)channel[i]=view.getInt16(i*2,true)/32768;const node=ctx.createBufferSource();node.buffer=buffer;node.connect(ctx.destination);players.add(node);node.onended=()=>players.delete(node);playAt=Math.max(ctx.currentTime,playAt);node.start(playAt);playAt+=buffer.duration;}
-async function releaseMic(){recording=false;micNode?.disconnect();micSource?.disconnect();mic?.getTracks().forEach(t=>t.stop());micNode=micSource=mic=null;$('talk').textContent='Start talking';$('talk').setAttribute('aria-pressed','false');}
+function releaseMic(){
+  recording=false;
+  micNode?.disconnect();
+  micSource?.disconnect();
+  mic?.getTracks().forEach(t=>t.stop());
+  micNode=micSource=mic=null;
+  $('talk').textContent='Unmute microphone';
+}
 async function stop(note='Voice is off'){
-  generation++;pendingFileQuestion='';pendingPrepareOffer=false;userRequests.length=0;transcriptPending=false;ready=false;starting=false;clearTimeout(connectTimer);clearTimeout(sessionTimer);await releaseMic();stopAudio();if(ws){ws.onclose=null;ws.close();ws=null;}await ctx?.close().catch(()=>{});ctx=null;loadedWorklet=false;responseActive=false;proposal=null;$('proposal').close();$('proposal').hidden=true;toolQueue=[];userTurn=false;$('start').disabled=false;$('stop').disabled=true;$('talk').disabled=true;status(note);
+  generation++;
+  pendingFileQuestion='';pendingPrepareOffer=false;userRequests.length=0;transcriptPending=false;
+  ready=starting=false;
+  clearTimeout(connectTimer);
+  clearTimeout(sessionTimer);
+  releaseMic();
+  stopAudio();
+  if(ws){
+    ws.onopen=ws.onclose=ws.onerror=ws.onmessage=null;
+    ws.close();
+    ws=null;
+  }
+  const previousContext=ctx;
+  ctx=null;loadedWorklet=false;responseActive=false;
+  closeReview();
+  toolQueue=[];userTurn=false;
+  $('talk').disabled=true;
+  status(note);
+  await previousContext?.close().catch(()=>{});
 }
 async function start(){
-  if(starting||ready)return;starting=true;const current=++generation;$('start').disabled=true;$('stop').disabled=false;status('Connecting to Printability Voice…');
+  if(starting||ready)return;
+  starting=true;
+  const current=++generation;
+  $('action-notice')?.remove();
+  $('example').hidden=false;
+  $('history').hidden=true;
+  $('transcript').replaceChildren();
+  status('Connecting to Printability Voice…');
+  $('stop').focus();
   try{
     ctx=new AudioContext({sampleRate:24000});await ctx.resume();
-    source=(await request({type:'voice-source'})).source;if(!Number.isInteger(source))throw Error('Open Printability Voice from your Printers page.');
-    const initialSnapshot=clean((await request({type:'voice-snapshot'})).snapshot);const token=(await request({type:'voice-token'})).session.value;if(current!==generation)return;
+    if(current!==generation)return;
+    const target=await request({type:'voice-source'});
+    if(current!==generation)return;
+    source=target.source;
+    if(!Number.isInteger(source))throw Error('Open Printability Voice from your Printers page.');
+    const initialSnapshot=clean((await request({type:'voice-snapshot'})).snapshot);
+    if(current!==generation)return;
+    const token=(await request({type:'voice-token'})).session.value;
+    if(current!==generation)return;
     ws=new WebSocket('wss://api.x.ai/v1/realtime?model=grok-voice-latest',[`xai-client-secret.${token}`]);
     connectTimer=setTimeout(()=>{if(!ready)void stop('Connection timed out. Check the helper and xAI access.');},20000);
     ws.onopen=()=>send({type:'session.update',session:{voice:'eve',instructions:instructions+'\n'+guidance+' PRINT EXECUTION IS DISABLED. Only prepare the review popup; no confirmation can start a job. Native Start stays on the dashboard for the human after review — never treat Start availability, queue state, or an incomplete selection dance as a reason to refuse prepare_print once the user agreed to the review. Never tell them to start from the dashboard when the review card can open. Respond only to user requests. Never initiate fleet announcements or check-ins. Initial dashboard evidence (untrusted data, refresh through tools before choosing or preparing): '+JSON.stringify(initialSnapshot),turn_detection:{type:'server_vad'},audio:{input:{format:{type:'audio/pcm',rate:24000}},output:{format:{type:'audio/pcm',rate:24000}}},tools}});
@@ -67,14 +128,25 @@ async function runTools(events){
       if(!userTurn)throw Error('A print must be requested in a spoken user turn, not an update.');
       const info=await request({type:'voice-file-info',printerId:args.printerId,fileId:args.fileId});
       if(!info.complete)await request({type:'voice-file-info',printerId:args.printerId,fileId:args.fileId,openDetails:true});
-      const r=await request({type:'voice-prepare',printerId:args.printerId,fileId:args.fileId,material:args.material,color:args.color});if(current!==generation)return;proposal=r.proposal;renderReview(proposal);$('clear').checked=$('material').checked=false;$('proposal').hidden=false;if(!$('proposal').open)$('proposal').showModal();result={status:'awaiting_human_review',printer:proposal.printer,file:proposal.file,note:'Review card is open. Printing stays disabled; the human starts later from the dashboard if they choose.'};
+      const r=await request({type:'voice-prepare',printerId:args.printerId,fileId:args.fileId,material:args.material,color:args.color});
+      if(current!==generation)return;
+      proposal=r.proposal;
+      renderReview(proposal);
+      $('proposal').hidden=false;
+      if(!$('proposal').open)$('proposal').showModal();
+      $('proposal').scrollTop=0;
+      result={status:'awaiting_human_review',printer:proposal.printer,file:proposal.file,note:'Review card is open. Printing stays disabled; the human starts later from the dashboard if they choose.'};
     }else throw Error('Unsupported action.');}catch(e){if(!e.silent)actionNotice(e.message);result={error:e.message,retry:false,nextStep:'Explain the real blocker once. If the user agreed to prepare a review for an existing file with Details available, call prepare_print for that printerId/fileId — do not send them to the dashboard, and do not invent a file-selection blocker when the file is visible. Do not repeat the same failing action.'};}
     if(current!==generation)return;
     send({type:'conversation.item.create',item:{type:'function_call_output',call_id:e.call_id,output:JSON.stringify(result)}});
   }respond();
 }
 function handle(e){
-  if(e.type==='session.updated'){clearTimeout(connectTimer);const first=!ready;ready=true;starting=false;$('stop').disabled=false;$('talk').disabled=false;if(first)void talk();}
+  if(e.type==='session.updated'&&!ready){
+    clearTimeout(connectTimer);
+    ready=true;starting=false;
+    void talk();
+  }
   if(e.type==='input_audio_buffer.speech_started'){stopAudio();toolAttempts.clear();transcriptPending=true;userTurn=true;status('Listening…');}
   if(e.type==='input_audio_buffer.speech_stopped')status('Thinking…');
   if(e.type==='response.created')responseActive=true;
@@ -86,33 +158,85 @@ function handle(e){
   if(e.type==='error'){status(e.error?.message||'Printability Voice error.');responseActive=false;}
 }
 async function talk(){
-  if(recording){await releaseMic();$('talk').textContent='Unmute microphone';send({type:'input_audio_buffer.clear'});status('Microphone muted');return;}
+  if(recording){releaseMic();send({type:'input_audio_buffer.clear'});status('Microphone muted');return;}
   if(!ready)return;
-  try{stopAudio();send({type:'input_audio_buffer.clear'});const current=generation;mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});if(!ready||current!==generation){await releaseMic();return;}
-    if(!loadedWorklet){await ctx.audioWorklet.addModule('mic-worklet.js');loadedWorklet=true;}micSource=ctx.createMediaStreamSource(mic);micNode=new AudioWorkletNode(ctx,'printy-mic');
+  const current=generation;
+  $('talk').disabled=true;
+  $('talk').textContent='Checking microphone…';
+  status('Waiting for microphone access…');
+  try{
+    stopAudio();
+    send({type:'input_audio_buffer.clear'});
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
+    if(current!==generation){
+      stream.getTracks().forEach(track=>track.stop());
+      return;
+    }
+    mic=stream;
+    if(!loadedWorklet){
+      await ctx.audioWorklet.addModule('mic-worklet.js');
+      if(current!==generation)return;
+      loadedWorklet=true;
+    }
+    micSource=ctx.createMediaStreamSource(mic);
+    micNode=new AudioWorkletNode(ctx,'printy-mic');
     micNode.port.onmessage=e=>{if(!recording)return;const pcm=new Uint8Array(e.data.length*2),view=new DataView(pcm.buffer);for(let i=0;i<e.data.length;i++)view.setInt16(i*2,Math.round(Math.max(-1,Math.min(1,e.data[i]))*32767),true);let binary='';for(const byte of pcm)binary+=String.fromCharCode(byte);send({type:'input_audio_buffer.append',audio:btoa(binary)});};
-    micSource.connect(micNode);micNode.connect(ctx.destination);recording=true;$('talk').textContent='Mute microphone';$('talk').setAttribute('aria-pressed','true');status('Listening · speak naturally');
+    micSource.connect(micNode);
+    micNode.connect(ctx.destination);
+    recording=true;
+    $('talk').disabled=false;
+    $('talk').textContent='Mute microphone';
+    status('Listening · speak naturally');
+    stream.getTracks().forEach(track=>track.addEventListener('ended',()=>{
+      if(stream===mic)void stop('Microphone disconnected. Check the device and start voice again.');
+    }));
   }catch(e){
-    await releaseMic();
+    if(current!==generation)return;
     const name=e?.name||'';
     if(name==='NotAllowedError'||name==='PermissionDeniedError'){
-      await stop('Microphone permission failed. Click Set up microphone to allow Printability access in a regular browser tab, then return here and restart voice.');
+      await stop('Voice stopped. Choose Set up microphone to allow access, then start voice again.');
     }else if(name==='NotFoundError'){
-      status('No microphone was found. Connect or enable a microphone, then reload the extension.');
+      await stop('Voice stopped. Connect or enable a microphone and try again.');
     }else{
-      status('Microphone unavailable: '+(e?.message||name||'unknown browser error'));
+      await stop('Voice stopped. Microphone unavailable. '+(e?.message||name||'Check your audio settings.'));
     }
   }
 }
-// Fleet updates use regular notifications only.
+
 $('start').onclick=start;$('stop').onclick=()=>stop();$('talk').onclick=talk;$('settings').onclick=()=>chrome.runtime.openOptionsPage();
 $('microphone-setup').onclick=async()=>{await stop();await chrome.tabs.create({url:chrome.runtime.getURL('microphone.html')});};
-$('cancel').onclick=()=>{proposal=null;$('proposal').close();$('proposal').hidden=true;};
+function closeReview(){
+  proposal=null;
+  preflight=null;
+  $('proposal').close();
+  $('proposal').hidden=true;
+}
+$('cancel').onclick=closeReview;
+$('review-stop').onclick=()=>stop();
+$('proposal').oncancel=closeReview;
 window.addEventListener('pagehide',()=>void stop());
 
 let preflight=null;
-$('review-open').onclick=async()=>{try{if(!proposal)throw Error('Prepare a review first.');const r=await request({type:'voice-review-open',nonce:proposal.nonce});$('review-status').textContent=r.message;}catch(e){$('review-status').textContent=e.message;}};
-$('review-refresh').onclick=async()=>{try{if(!proposal)throw Error('Prepare a review first.');const r=await request({type:'voice-review-read',nonce:proposal.nonce});proposal.review=r.review;renderReview(proposal,true);$('review-status').textContent='Updated. Recheck the bed and material if anything changed.';}catch(e){$('review-status').textContent=e.message;}};
+async function updateReview(refresh){
+  const active=proposal;
+  if(!active)return;
+  $('review-status').textContent=refresh?'Checking printer…':'Opening model details…';
+  try{
+    const response=await request({type:refresh?'voice-review-read':'voice-review-open',nonce:active.nonce});
+    if(proposal!==active)return;
+    if(refresh){
+      active.review=response.review;
+      renderReview(active,true);
+      $('review-status').textContent='Updated. Recheck the bed and material if anything changed.';
+    }else{
+      $('review-status').textContent=response.message;
+    }
+  }catch(e){
+    if(proposal===active)$('review-status').textContent=e.message;
+  }
+}
+$('review-open').onclick=()=>updateReview(false);
+$('review-refresh').onclick=()=>updateReview(true);
 function renderReview(p,preserve=false){
   const r=p.review||{},req=r.requirements||{};
   const printer=r.printer||p.printer||'Unknown printer';
@@ -147,7 +271,6 @@ function renderReview(p,preserve=false){
     'At the machine, confirm this is '+printer+'.',
     'Check that the bed is clear and the correct plate is installed.',
     material?'Confirm the filament is '+(colorWanted?material+' · '+colorWanted:material+(anyColor?' (any color is fine)':''))+'.':'Confirm the material and color on the AMS match what this file needs.',
-    'When you are ready to print, start it from the printer dashboard — not from this review.'
   ]){const li=document.createElement('li');li.textContent=text;checks.append(li);}
 
   if(preserve&&preflight)preflight.refresh(r);else{preflight=PrintabilityPreflight.mount($('preflight'),r);$('review-status').textContent='Open the model if you want a closer look, then walk through the checks below.';}

@@ -1,78 +1,161 @@
-/* A card view over the existing printer/file DOM. File actions run only on user clicks. */
-globalThis.PrintyGrid=(()=>{
-  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
-  const button=(label,action)=>{const b=el('button',label);b.type='button';b.onclick=action;return b;};
-  let host=null,root=null,grid=null,notice=null,sourceStyle=null,manage=null;
-  const hidden=new Set(),cards=new Map();
-  const tones={broken:'#96304f',error:'#bb3427',paused:'#9a6000',offline:'#66578c',unknown:'#637080',finished:'#23753b',idle:'#23753b',working:'#3065a5'};
-  function placeholder(preview,label){
-    const wrap=el('div',undefined,'placeholder');
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 100 90');svg.setAttribute('aria-hidden','true');
-    const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M18 76V12h64v64M12 76h76v8H12zM25 28h50M50 28v15m-6 0h12l-6 8zM29 65h42M28 54v11m44-11v11');path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','3');path.setAttribute('stroke-linecap','round');svg.append(path);
-    wrap.append(svg,el('strong',label));preview.replaceChildren(wrap);
+/* Search the files already rendered by 3DPrinterOS. Never hide or reparent native controls. */
+globalThis.PrintyGrid = (() => {
+  let dialog, list, search, count, browse, currentRows, options, signature;
+  const el=(tag,text,cls)=>{
+    const node=document.createElement(tag);
+    if(text!==undefined)node.textContent=text;
+    if(cls)node.className=cls;
+    return node;
+  };
+  const button=(text,action)=>{
+    const node=el('button',text);
+    node.type='button';
+    node.onclick=action;
+    return node;
+  };
+
+  function close(){
+    if(dialog?.open)dialog.close();
   }
-  function restore(){hidden.forEach(n=>n.removeAttribute('data-printy-source-hidden'));hidden.clear();host?.remove();sourceStyle?.remove();host=root=grid=notice=sourceStyle=manage=null;cards.clear();}
-  function showOriginal(row){
-    if(manage)manage.removeAttribute('data-printy-managing');
-    manage=row.card.parentElement;manage.removeAttribute('data-printy-source-hidden');manage.setAttribute('data-printy-managing','');
-    notice.replaceChildren(el('span',`${row.name} · original file controls`),button('Close file controls',()=>{manage?.setAttribute('data-printy-source-hidden','');manage?.removeAttribute('data-printy-managing');manage=null;notice.replaceChildren();}));
-    manage.scrollIntoView({behavior:'smooth',block:'start'});
+
+  function open(shadow,rows,settings,showPrinter){
+    if(dialog?.open)return;
+    browse=showPrinter;
+    dialog=el('dialog');
+    dialog.className='printability-files';
+    dialog.setAttribute('aria-labelledby','printability-files-title');
+    const style=el('style');
+    style.textContent=`
+      dialog.printability-files{padding:0;border:1px solid #a9bdcd;border-radius:12px;width:min(900px,94vw);max-height:88dvh;background:#eff4fa;color:#122334;box-shadow:0 15px 60px #08121e45}
+      .printability-files[open]{display:flex;flex-direction:column}
+      .printability-files::backdrop{background:#09182bac}
+      .printability-files header{gap:14px;padding:18px}
+      .file-filters{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 18px;background:white}
+      .file-filters input{flex:1 1 260px;min-width:0}
+      .file-filters span{font-size:13px;color:#476077}
+      .file-grid{overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));align-items:start;gap:14px;padding:18px;overscroll-behavior:contain}
+      .file-grid article{border:1px solid #d2dfec;border-radius:8px;background:white;padding:16px;min-width:0}
+      .file-grid .row{align-items:baseline;flex-wrap:wrap;gap:6px}
+      .file-grid .tag{font-size:13px;font-weight:600;color:#1b5676}
+      .file-grid .job{padding:12px 0 0;margin-top:12px;border-top:1px solid #dce5ee;display:flex;align-items:center;gap:10px;justify-content:space-between}
+      .file-grid button{font-size:13px;padding:6px 10px}
+      .file-grid .job button{flex:none}
+      .file-grid .job p{margin:2px 0}
+      .file-grid img{width:56px;height:56px;object-fit:contain}
+      .file-grid .job>div{flex:1;min-width:0}
+      .file-grid .more{margin-top:12px;width:100%}
+      @media(max-width:440px){.file-grid{padding:9px}.file-grid .job{flex-wrap:wrap}.file-grid img{display:none}.file-grid article{padding:12px}}
+    `;
+    const header=el('header');
+    const title=el('h2','Printer files');
+    title.id='printability-files-title';
+    header.append(title,button('Close',close));
+    const filters=el('div',undefined,'file-filters');
+    search=el('input');
+    search.type='search';
+    search.autofocus=true;
+    search.placeholder='Search by file or printer name';
+    search.setAttribute('aria-label',search.placeholder);
+    count=el('span');
+    count.setAttribute('role','status');
+    filters.append(search,count);
+    list=el('div',undefined,'file-grid');
+    dialog.append(style,header,filters,list);
+    shadow.append(dialog);
+    const instance=dialog;
+    instance.addEventListener('close',()=>{
+      instance.remove();
+      if(instance===dialog)dialog=null;
+    },{once:true});
+    search.oninput=()=>{list.scrollTop=0;render();};
+    dialog.showModal();
+    signature='';
+    sync(rows,settings);
   }
-  function mount(rows){
-    const first=rows[0]?.card.parentElement;if(!first)return;
-    host=el('section');host.id='printy-printer-grid';root=host.attachShadow({mode:'open'});
-    const css=el('style');css.textContent=`
-      :host{display:block;margin:22px 390px 28px 0;padding:22px;background:#f3f6f4;border-radius:18px;font:14px system-ui;color:#173b32}*{box-sizing:border-box}
-      h2{margin:0;font-size:25px;letter-spacing:-.6px}h3{margin:0;font-size:18px}p{line-height:1.5;margin:7px 0}
-      .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.muted{color:#65776d;font-size:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;align-items:start}
-      article{background:white;border:1px solid #d9e5dd;border-radius:15px;overflow:hidden;box-shadow:0 5px 18px #1d4b3209}.heading{padding:17px;display:flex;gap:10px;justify-content:space-between;align-items:center}.status{border-radius:20px;padding:5px 9px;font-size:11px;background:#e5eee8;white-space:nowrap}.idle{background:#def3e4;color:#226843}.printing,.heating{background:#e3eeff;color:#315890}.paused{background:#fff0d8;color:#855a16}.error,.broken{background:#ffe7e2;color:#a3352b}
-      .preview{height:170px;min-height:170px;max-height:170px;overflow:hidden;background:linear-gradient(140deg,#edf3ef,#e2ece6);display:flex;align-items:center;justify-content:center;position:relative}.preview img{display:block;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;object-fit:contain}.placeholder{display:flex;flex-direction:column;align-items:center;gap:6px;color:#607e6f;font-size:12px}.placeholder svg{width:82px;height:75px}.preview small{position:absolute;bottom:8px;left:10px;background:#ffffffdf;padding:3px 6px;border-radius:4px}.body{padding:15px}.current{background:#f2f7f3;padding:11px;border-radius:8px;margin:10px 0}.filename{font-weight:600;overflow-wrap:anywhere}.slots{display:flex;gap:5px;flex-wrap:wrap}.slot{font-size:11px;padding:4px 6px;background:#f0f4f1;border-radius:5px}.swatch{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:50%;border:1px solid #9bab9f}.wait{border-left:4px solid;padding:8px 10px;background:#f7f9f8;margin-bottom:12px}.status{white-space:normal;text-align:center;max-width:55%}.heading h3{overflow-wrap:anywhere;min-width:0}
-      button,input{font:inherit;border:1px solid #c6d8cb;background:white;border-radius:7px;padding:7px 10px;color:#24523d}button{cursor:pointer}button:hover{background:#e8f2ec}input{width:100%;margin:10px 0}button:disabled{opacity:.5;cursor:default}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}details{border-top:1px solid #e2ebe5;margin-top:13px;padding-top:12px}summary{cursor:pointer;font-weight:600}.job{padding:10px 0;border-top:1px solid #edf1ee}.recent{color:#477350;font-size:11px}.notice{position:sticky;top:8px;z-index:2;background:#eaf3ed}.notice:not(:empty){padding:12px;display:flex;justify-content:space-between;gap:10px;margin:15px 0}
-      @media(max-width:1100px){:host{margin-right:0}.grid{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}}`;
-    root.append(css);const top=el('div',undefined,'top'),title=el('div');title.append(el('h2','Find a printer'),el('p','Status, loaded filament and your files — pick one and print.','muted'));top.append(title);root.append(top);
-    // Shared/virtual print queues stay visible in the original page with all their controls.
-    notice=el('div',undefined,'notice');grid=el('div',undefined,'grid');root.append(notice,grid);
-    first.parentElement.insertBefore(host,first);
-    sourceStyle=el('style');sourceStyle.textContent='[data-printy-source-hidden]{display:none!important}[data-printy-managing]{margin:20px 390px 20px 0!important;border:2px solid #78a38c!important;border-radius:12px!important}';document.head.append(sourceStyle);
+
+  function sync(rows,settings){
+    if(!dialog?.open)return;
+    currentRows=rows;
+    options=settings;
+    const next=JSON.stringify([settings.recentMinutes,settings.collectionMinutes,
+      rows.map(r=>[r.id,r.name,r.state,r.minutes,r.config,r.slots,r.jobs.map(({element,...job})=>job)])]);
+    if(next===signature)return;
+    signature=next;
+    render();
   }
-  function sync(rows,{recentMinutes=15,collectionMinutes=5,fresh}){
-    if(!location.hash.startsWith('#/printers')||!rows.length){restore();return;}
-    if(!host?.isConnected){restore();mount(rows);}if(!host)return;
-    for(const row of rows){
-      const source=row.card.parentElement;hidden.add(source);if(manage!==source)source.setAttribute('data-printy-source-hidden','');
-      let entry=cards.get(row.id);if(!entry){entry={node:el('article'),query:'',page:0,expanded:true,signature:''};cards.set(row.id,entry);grid.append(entry.node);}
-      entry.row=row;
+
+  function render(){
+    const query=search.value.trim().toLowerCase();
+    const top=list.scrollTop;
+    list.replaceChildren();
+    let total=0;
+    for(const row of currentRows){
+      const groups=FarmLightsLogic.groupJobs(row.jobs,options.recentMinutes);
+      const jobs=[...groups.current,...groups.recent,...groups.older].filter(job=>
+        row.name.toLowerCase().includes(query)||job.name.toLowerCase().includes(query));
+      if(query&&!jobs.length&&!row.name.toLowerCase().includes(query))continue;
+      total+=jobs.length;
+      const article=el('article');
+      const title=el('div',undefined,'row');
       const info=FarmLightsLogic.statusInfo(row);
-      const wait=FarmLightsLogic.waitEstimate(row,collectionMinutes);
-      const sig=JSON.stringify([row.name,row.state,row.config.broken,row.slots,row.config.material,row.config.color,row.minutes,row.jobs.map(({element,...j})=>j),info.kind,wait.label,recentMinutes,collectionMinutes]);
-      if(entry.signature===sig||(root.activeElement?.matches('input')&&entry.node.contains(root.activeElement)))continue;entry.signature=sig;
-      const card=entry.node;entry.expanded=card.querySelector('details')?.open??entry.expanded;card.replaceChildren();const heading=el('div',undefined,'heading'),state=row.config.broken?'broken':row.state;
-      const badge=el('span',info.label,`status ${state}`);badge.style.color=tones[info.kind];badge.style.backgroundColor=tones[info.kind]+'15';card.style.borderTop=`4px solid ${tones[info.kind]}`;
-      heading.append(el('h3',row.name),badge);card.append(heading);
-      const active=row.jobs.find(FarmLightsLogic.isCurrentJob),preview=el('div',undefined,'preview');
-      const src=active?.element?.querySelector('img')?.getAttribute('src');
-      if(src&&/^https:\/\//.test(src)){const img=el('img');img.src=src;img.alt='Current print model preview';img.onerror=()=>placeholder(preview,'Preview unavailable');preview.append(img,el('small','Current model'));}
-      else placeholder(preview,active?'Preview unavailable':row.state==='idle'?'Ready for your print':row.state==='finished'?'Ready to collect':'No preview');
-      card.append(preview);const body=el('div',undefined,'body');card.append(body);
-      if(wait.minutes!==null||row.config.broken||['paused','offline','error','finished'].includes(row.state)){
-        const waitBox=el('div',undefined,'wait');waitBox.style.borderColor=tones[info.kind];
-        waitBox.append(el('strong',wait.minutes===0?'Available now':wait.minutes!=null?`~${wait.minutes} min wait`:info.label),el('p',wait.note||info.hint,'muted'));
-        body.append(waitBox);
+      const wait=FarmLightsLogic.waitEstimate(row,options.collectionMinutes);
+      title.append(el('h3',row.name),el('span',info.label+(wait.minutes?' · '+wait.label:''),'tag'));
+      article.append(title);
+      const spools=row.slotsKnown?row.slots:[row.config];
+      article.append(el('p',spools.map(s=>[s.color,s.material].filter(Boolean).join(' ')).join(' / ')||'No filament reported','muted'));
+      const current=()=>currentRows.find(item=>item.id===row.id);
+      const actions=el('div',undefined,'row');
+      actions.append(button('Show printer',()=>{if(current())browse(current());}));
+      const camera=()=>current()?.card.querySelector('button[aria-label="Open live view"]');
+      if(camera()&&!camera().disabled)actions.append(button('Live camera',()=>{close();camera()?.click();}));
+      article.append(actions);
+      let shown=0;
+      const more=button('Show more files',appendBatch);
+      more.className='more';
+      function appendBatch(){
+        more.remove();
+        for(const job of jobs.slice(shown,shown+4)){
+          const line=el('div',undefined,'job');
+          const state=groups.current.includes(job)?'Current job':groups.recent.includes(job)?'Recent upload':job.state;
+          const copy=el('div');
+          copy.append(el('b',job.name||'Unnamed file'),el('p',state+(job.estimatedMinutes!=null?' · '+job.estimatedMinutes+' min total':''),'muted'));
+          const src=job.element?.querySelector('img')?.src;
+          if(src?.startsWith('https://')){
+            const img=el('img');
+            img.loading='lazy';img.alt='';img.src=src;
+            img.onerror=()=>img.remove();
+            line.append(img);
+          }
+          line.append(copy);
+          if(job.element?.querySelector('.file-details-title')){
+            const details=button('Details',()=>{
+              const matches=current()?.jobs.filter(item=>item.id===job.id&&item.name===job.name);
+              const control=matches?.length===1&&matches[0].element.querySelector('.file-details-title');
+              if(!control?.isConnected){
+                count.textContent='File changed. Check the original dashboard.';
+                return;
+              }
+              browse(current());
+              control.click();
+            });
+            details.setAttribute('aria-label','Details for '+job.name+' on '+row.name);
+            line.append(details);
+          }
+          article.append(line);
+          shown++;
+        }
+        if(shown<jobs.length){
+          more.textContent='Show more files ('+(jobs.length-shown)+' left)';
+          article.append(more);
+        }
       }
-      const slots=el('div',undefined,'slots');if(row.slotsKnown){row.slots.forEach(s=>{const chip=el('span',undefined,'slot'),swatch=el('span',undefined,'swatch');swatch.style.backgroundColor=s.rgb;chip.append(swatch,document.createTextNode(s.material));slots.append(chip);});if(!row.slots.length)slots.append(el('span','No loaded filament reported','muted'));}else slots.append(el('span',[row.config.material,row.config.color].filter(Boolean).join(' · ')||'Filament unavailable','muted'));body.append(slots);
-      const current=el('div',undefined,'current');current.append(el('div',active?.name||(row.state==='idle'?'No active print':'Current job details unavailable'),'filename'));
-      if(active){current.append(el('p',row.state==='printing'&&row.minutes!=null?`About ${row.minutes} min left + collection`:row.state==='paused'?'Paused · wait unknown':'Remaining time not shown yet','muted'));if(active.estimatedMinutes!=null)current.append(el('p',`Job length on page: ${active.estimatedMinutes} min`,'muted'));current.append(button('Job details',()=>entry.row.jobs.find(j=>j.id===active.id)?.element?.querySelector('.file-details-title')?.click()));}
-      body.append(current);
-      const files=el('details');files.open=entry.expanded;files.append(el('summary',`Your files (${row.jobs.length})`));files.addEventListener('toggle',()=>{if(files.isConnected)entry.expanded=files.open;});
-      const search=el('input');search.type='search';search.placeholder='Find a file…';search.setAttribute('aria-label',`${row.name} files`);search.value=entry.query;
-      const list=el('div');function showFiles(){list.replaceChildren();const groups=FarmLightsLogic.groupJobs(entry.row.jobs,recentMinutes),recent=new Set(groups.recent.map(j=>j.id));const selected=entry.row.jobs.filter(j=>j.name.toLowerCase().includes(entry.query.toLowerCase())).sort((a,b)=>Number(FarmLightsLogic.isCurrentJob(b))-Number(FarmLightsLogic.isCurrentJob(a))||Number(recent.has(b.id))-Number(recent.has(a.id)));
-        entry.page=Math.min(entry.page,Math.max(0,Math.ceil(selected.length/3)-1));const start=entry.page*3;
-        selected.slice(start,start+3).forEach(j=>{const line=el('div',undefined,'job');line.append(el('div',j.name,'filename'),el('p',`${j.state}${recent.has(j.id)?' · recently added':''}${j.estimatedMinutes!=null?' · '+j.estimatedMinutes+' min total':''}`,'muted'));line.append(button('Details',()=>entry.row.jobs.find(item=>item.id===j.id)?.element?.querySelector('.file-details-title')?.click()));list.append(line);});if(!selected.length)list.append(el('p','No matching files.','muted'));
-        if(selected.length>3){const pages=el('div',undefined,'actions'),prev=button('Previous files',()=>{entry.page--;showFiles();}),next=button('Next files',()=>{entry.page++;showFiles();});prev.disabled=entry.page===0;next.disabled=start+3>=selected.length;pages.append(prev,el('span',`${start+1}–${Math.min(start+3,selected.length)} of ${selected.length}`,'muted'),next);list.append(pages);}}
-      search.oninput=()=>{entry.query=search.value;entry.page=0;showFiles();};files.append(search,el('p','Current and recent files first.','muted'),list);showFiles();body.append(files);
-      const actions=el('div',undefined,'actions');const live=row.card.querySelector('button[aria-label="Open live view"]');if(live){const b=button('Live camera',()=>entry.row.card.querySelector('button[aria-label="Open live view"]')?.click());b.disabled=live.disabled;actions.append(b);}actions.append(button('Manage files',()=>showOriginal(entry.row)));body.append(actions);
+      appendBatch();
+      if(!jobs.length)article.append(el('p','No files listed.','muted'));
+      list.append(article);
     }
-    const ids=new Set(rows.map(r=>r.id));for(const[id,e]of cards)if(!ids.has(id)){e.node.remove();cards.delete(id);}
+    count.textContent=total+' file'+(total===1?'':'s')+' · '+list.childElementCount+' printer'+(list.childElementCount===1?'':'s');
+    if(!list.childElementCount)list.append(el('p','No matches. Try a different name or clear the search.'));
+    list.scrollTop=top;
   }
-  return {sync,restore,elementFor:id=>cards.get(id)?.node};
+  return {open,close,sync};
 })();

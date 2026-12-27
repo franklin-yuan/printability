@@ -36,7 +36,8 @@ globalThis.PrintySource = (() => {
     return {slotsKnown:items.length>0,slots:items.flatMap((n,index)=>{
       const swatch=n.querySelector('.filament-color'), material=text(n.querySelector('.filament-extra'));
       if(!material||/^empty$/i.test(material)||swatch?.classList.contains('no-filament'))return [];
-      const rgb=swatch?.style.backgroundColor||'';
+      // Normalize named colors, hex and stylesheet swatches to rendered RGB.
+      const rgb=swatch?getComputedStyle(swatch).backgroundColor:'';
       return [{slot:index+1,material,rgb,color:FarmLightsLogic.colorName(rgb),source:'AMS/page'}];
     })};
   }

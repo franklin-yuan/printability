@@ -17,3 +17,17 @@ gallery.addEventListener('keydown', event => {
   if (event.key === 'ArrowLeft') showPhoto(current - 1);
   if (event.key === 'ArrowRight') showPhoto(current + 1);
 });
+
+const examples = document.querySelector('#requests');
+const requests = [...examples.querySelectorAll('button')];
+const captions = document.querySelectorAll('#workflow article');
+const screens = document.querySelectorAll('.screens img');
+requests.forEach((button, index) => {
+  button.onclick = () => {
+    requests.forEach((item, i) => {
+      item.setAttribute('aria-pressed', String(i === index));
+      captions[i].hidden = screens[i].hidden = i !== index;
+    });
+  };
+});
+examples.hidden = false;

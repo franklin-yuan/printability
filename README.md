@@ -1,130 +1,105 @@
 # Printability
 
-**Find the right 3D printer, understand its availability, and locate it on the floor.**
+**Find a free 3D printer with the right filament. Follow the light to the machine.**
 
-Printability is a HackGT 13 prototype for people using shared 3D-printing spaces. It combines a Chrome extension for 3DPrinterOS, optional conversational guidance, and physical status lights so users can choose a suitable printer without having to interpret a whole printer farm themselves.
+[See the walkthrough](https://printability.tech/) · [Download the Chrome extension](https://printability.tech/printability-extension.zip) · [HackGT 13 project](https://devpost.com/software/printability)
 
-[See the project photos](https://printability.tech) · [Read the project story](https://devpost.com/software/printability) · [Hardware setup](firmware/README.md)
+At Georgia Tech’s Invention Studio, the printer dashboard can tell you a machine’s name. Finding it in a wall of identical printers is another problem. We built a Chrome extension that connects 3DPrinterOS to wireless lights mounted on the racks.
 
-> The website shows the prototype in the Invention Studio. The extension reads a signed-in 3DPrinterOS dashboard. The local simulator and extension can connect to the hardware helper. Printability prepares a review; it does **not** start a print.
+![Two rows of printers with status modules on the shelves at the Invention Studio](printability-farm.webp)
 
-## What it does
+## What happens when you ask for blue PLA?
 
-- **Find a printer:** filter by material and color, then identify matching idle printers. Matching checks a single loaded filament slot, rather than combining a material from one slot with a color from another.
-- **Show availability:** display reported status and remaining print time, distinguish unknown waits, and exclude printers marked out of service. Stored files are not treated as a scheduled queue.
-- **Inspect existing files:** browse searchable printer files and, when requested, open available file details or Slice Info to read the requirements exposed by the dashboard.
-- **Prepare a review:** assemble a review card for a selected file and printer, including material matching and manual checks for the plate, nozzle, filament, and physical readiness. Printing remains disabled in Printability.
-- **Ask Printability Voice:** use Grok Voice to find a matching printer, inspect a requested file, prepare its review, or highlight a machine. Voice is optional; printer matching and status colors use local rules.
-- **Connect the screen to the room:** optional RGB light modules show printer state, flash to identify a selected machine, and report physical out-of-service switches back to the dashboard.
+1. **Check the spool.** The extension looks for blue PLA on a single loaded spool. A printer with red PLA and blue PETG won’t match.
+2. **Check availability.** Idle machines come first. When a matching printer is busy, the extension can read time remaining from an open Job Details window and add time for part collection. Missing times stay unknown.
+3. **Find the machine.** Choose **Show printer** to highlight its row on the original dashboard. If a light is assigned and online, it flashes for about 12 seconds.
+4. **Check the printer in person.** Verify the plate, nozzle and filament. You start the job in 3DPrinterOS. Printability can prepare a review but cannot start, pause or cancel a print.
+
+<p>
+  <img src="panel-ready.png" width="300" alt="Blue PLA is available on Crane">
+  <img src="panel-wait.png" width="300" alt="Red PLA on Heron has a 28 minute estimated wait">
+</p>
+
+*Extension screenshots with sample data. The [website](https://printability.tech/) works without a login or any hardware.*
 
 ## Extension setup
 
-1. Clone or download this repository.
-2. In Chrome, open `chrome://extensions` and enable **Developer mode**.
-3. Choose **Load unpacked** and select the [`extension/`](extension/) directory.
-4. Open [3DPrinterOS](https://cloud.3dprinteros.com/#/printers), sign in normally, and load the Printers dashboard.
-5. Use Printability's **Find a printer**, **Matching**, and **Settings** views.
+1. [Download the extension ZIP](https://printability.tech/printability-extension.zip) and extract it to a permanent folder. If you cloned this repository, use [`extension/`](extension/) instead.
+2. Open `chrome://extensions` on desktop Chrome and enable **Developer mode**.
+3. Select **Load unpacked** and choose the folder containing `manifest.json`.
+4. Sign in to [3DPrinterOS](https://cloud.3dprinteros.com/#/printers) and refresh the Printers page. The Printability panel appears on the right.
+5. Choose a material and color in **Find a printer**. **Matching** lists eligible printers. **Browse files** searches the filenames and printer names on the page.
 
-Basic matching works without the helper. After changing extension files, reload the extension and refresh the dashboard. Use the files in `extension/`; similarly named JavaScript files at the repository root are not the extension entry point.
+Search works without a helper, hardware or API key. After an update, reload the extension in Chrome and refresh the dashboard. See the [extension guide](extension/README.md) for troubleshooting.
 
 ## Optional local helper
 
-The Python helper connects the browser to USB hardware and creates short-lived credentials for live voice sessions. The current helper is intended for a **Windows workstation with Python 3 and Tkinter**. It listens on `127.0.0.1:8765`.
+Use the helper for lights or live voice. It runs on Windows with Python 3 and Tkinter and listens on `127.0.0.1:8765`.
 
-Start it from the repository root:
+1. Download or clone the [full repository](https://github.com/franklin-yuan/printability/archive/refs/heads/main.zip) and extract it.
+2. Open `helper/Start Printability.vbs`. If the launcher cannot find Python, run `python helper/printy_helper.py` from the repository root.
+3. In the Chrome extension popup, open **Connection settings** and copy the extension ID.
+4. Paste it into **Connection** in the helper. Choose **Save connection**, then **Copy connection code**.
+5. Paste the code in Chrome and choose **Test and save connection**. Leave the helper open.
 
-```sh
-python helper/printy_helper.py
-```
+### Wireless lights
 
-Alternatively, open `helper/Printability.pyw` with Python. The included `Start Printability.vbs` shortcut expects Python at `C:\Program Files\Python312\pythonw.exe`; use the command above if Python is installed elsewhere.
+Follow the [firmware and wiring guide](firmware/README.md) before connecting hardware. The ESP32-S3 gateway relays status over ESP-NOW to as many as six ESP32-C3 modules. Each has a fixed ID, eight WS2812 LEDs and a switch. Closing the switch turns the strip red and removes the printer from recommendations.
 
-To pair the extension:
+Open **USB lights** in the helper, select the S3 port and choose **Connect**. In Printability’s dashboard **Settings**, enable **Use status lights** and assign printers. Only one tab can control the gateway at a time.
 
-1. Open the extension's connection settings and copy its extension ID into the helper.
-2. Click **Save connection**.
-3. In the helper, click **Copy connection code**. Paste it into the extension connection settings and test the connection.
-4. Leave the helper running while using lights or live voice.
+| Strip | Meaning |
+| --- | --- |
+| Green | Idle or finished. Check for a part on the plate. |
+| Blue | Printing, heating or preparing |
+| Amber | Paused |
+| Red | Fault or out-of-service switch |
+| Purple | Offline, unknown or missing updates |
+| Off | No unique printer assigned |
+| Flashing in the current status color | Selected printer |
 
-For USB lights, select the ESP32-S3 serial port and click **Connect**. PySerial is bundled under `helper/vendor/`; `helper/requirements.txt` also specifies `pyserial==3.5` if a separate installation is needed.
+### Live voice and privacy
 
-### Live voice
+Add an xAI API key to the Windows helper only if you want live voice. Choose **Open voice panel**, review the disclosure and start explicitly. Sessions use your paid xAI account. **Stop** ends the connection. Muting only disables the microphone.
 
-Enter an **xAI API key** in the helper, save the connection, then explicitly start Printability Voice in the extension. Microphone permission and access to xAI's realtime voice API are required; live voice usage is billed to your xAI account.
+The extension reads the loaded dashboard. Printer names, filenames, audio and tool results can go to xAI during a voice session. The helper stores connection settings using Windows DPAPI and requests short-lived voice credentials. The long-lived key stays in the helper. Basic matching, file search and lights make no paid API calls.
 
-The helper requests an ephemeral client secret, and the browser connects to Grok Voice over WebSocket. The current implementation does not use OpenAI for voice or analysis. The long-lived API key is not entered into the extension.
-
-### Local simulator
-
-The simulator uses sample printers and can run without hardware or an account. From the repository root, run `python -m http.server 8000 --bind 127.0.0.1` and open [the local demo](http://127.0.0.1:8000/demo/). The public site only hosts the project walkthrough.
-
-### Demo with real lights or live voice
-
-Open the demo on the **same computer** as the helper. Pair it with the helper connection code, or explicitly enable **Allow booth demo page** in the helper, then choose **Connect lights** in the demo. The booth option lets the allowed demo origins use the local lights and request live voice credentials without pasting the connection code.
-
-Turning on the helper alone does not turn the simulated demo into a live 3DPrinterOS feed. Close or disconnect other controlling tabs if the helper reports that another tab owns the lights.
-
-## How it fits together
+## Architecture
 
 ```mermaid
 flowchart LR
-    Dashboard[Signed-in 3DPrinterOS dashboard] --> Extension[Chrome extension]
-    Demo[Simulated browser demo] --> Helper[Local Python helper]
-    Extension <--> Helper
-    Helper <-->|USB serial| Gateway[ESP32-S3 gateway]
-    Gateway <-->|ESP-NOW| Modules[ESP32-C3 light and switch modules]
-    Helper -->|Short-lived voice credential| Browser[Browser voice session]
-    Browser <-->|Audio and tool results| xAI[Grok Voice API]
+    Dashboard[3DPrinterOS dashboard] --> Extension[Chrome extension]
+    Extension <--> Helper[Local Python helper]
+    Helper <-->|USB serial| Gateway[ESP32-S3]
+    Gateway <-->|ESP-NOW| Modules[Light and switch modules]
+    Helper -->|Short-lived credential| Voice[Browser voice panel]
+    Voice <-->|Audio and tool results| Provider[xAI]
 ```
 
-| Component | Role |
-| --- | --- |
-| [`extension/`](extension/) | Manifest V3 extension, dashboard readers, matching rules, file review, voice interface, and printer highlighting. |
-| [`extension/logic.js`](extension/logic.js) | Shared deterministic status, filament matching, availability, and light-command logic. Also used by the demo. |
-| [`demo/`](demo/) | Standalone simulated printer farm with optional local lights and live voice. |
-| [`helper/`](helper/) | Windows GUI, loopback HTTP bridge, xAI voice-token requests, and USB serial connection. |
-| [`firmware/`](firmware/) | ESP32-S3 gateway and ESP32-C3 module firmware. |
-| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Publishes the photo walkthrough to GitHub Pages. |
+- [Dashboard reader](extension/source.js) parses rendered status fields, filament swatches and existing file rows.
+- [Matching rules](extension/logic.js) handle availability, single-spool matching and light commands.
+- [File browser](extension/printer-grid.js) opens on demand and leaves the dashboard controls in place.
+- [Helper](helper/) includes the local HTTP bridge, USB transport and Windows interface. PySerial 3.5 is bundled.
+- [Website](index.html) is a static case study. [GitHub Pages](.github/workflows/pages.yml) packages the extension directly from the published revision.
 
-## Physical status lights
+### Prototype limits
 
-The current firmware uses an **ESP32-S3 USB gateway** and **ESP32-C3 wireless modules**. Each C3 drives its own eight-pixel WS2812 strip and reads its own switch. The S3 relays commands and switch reports; it does not directly drive a daisy-chained LED strip.
+The extension can only see what 3DPrinterOS has rendered. Hidden files, unknown status, renamed controls or stale data may affect results. Color names are approximate. A filament match does not establish slice compatibility or how much material remains. The displayed wait does not predict future jobs. ESP-NOW uses unencrypted broadcast packets, so use the hardware in a trusted lab.
 
-- C3 switch: **GPIO4 to GND**; closed means out of service.
-- C3 LED data: **GPIO2**.
-- Each module has a fixed `MODULE_ID`, set before flashing.
-- Firmware and helper support IDs **1–6**, using protocol version **4**.
+### Local simulator
 
-See the [firmware guide](firmware/README.md) for power, wiring, dependencies, and flashing instructions.
+The [original simulator](demo/) is a local development tool with sample data. From the repository root run `python -m http.server 8000 --bind 127.0.0.1` and visit [the simulator](http://127.0.0.1:8000/demo/). The public `/demo/` URL redirects to the photo walkthrough.
 
-| Color / behavior | Meaning in the current browser rules |
-| --- | --- |
-| Green | Available or finished; check the displayed status and clear the bed. |
-| Blue | Printing, heating, or preparing. |
-| Amber | Paused. |
-| Red | Error or out-of-service override. |
-| Purple | Offline or unknown. |
-| Off | No unique printer assigned to that light. |
-| Flashing | Selected printer highlighted for identification. |
+For local hardware, pair with the helper connection code. The helper’s **Simulator** tab can allow code-free access for a trusted local server at `127.0.0.1:8000` or `localhost:8000`. This also allows requests for paid voice sessions if a key is configured. Turn it off after presenting.
 
-## Current boundaries
+### Verification
 
-Printability is a working prototype, not a replacement for the printer dashboard or an autonomous print operator.
+Run `node --test tests/rules.test.cjs` with Node 20 or later. For offline browser checks, install Playwright and Chromium or set `BROWSER_CHANNEL=msedge` to use an installed Edge. Then run these from the repository root.
 
-- **No print execution:** the extension rejects print-commit requests. Users must inspect the machine and use the native dashboard to start a job. Printability does not upload or slice models, change printer settings, or resume/cancel jobs.
-- **Dashboard-dependent data:** the extension reads information exposed by the loaded 3DPrinterOS UI. Hidden, unloaded, stale, or unreadable data can remain unknown, and dashboard changes may break the readers.
-- **Approximate matching:** color names are inferred from visible swatches. A material match does not establish nozzle compatibility, safe slicing settings, sufficient filament, or a clear bed.
-- **Reported time, not a queue forecast:** the current shared `waitEstimate()` uses reported remaining time. Although a collection-buffer setting exists, that function does not currently apply it. Missing estimates and unavailable printers do not receive invented wait times.
-- **Light-count mismatch:** firmware and helper support six modules, but the current shared `lightCommands()` caps generated commands at five. The sixth channel needs that mismatch resolved before relying on it end to end.
-- **Hardware effect limits:** browser code describes additional light effects, but the current helper/firmware path forwards RGB and a binary flash flag. Those effects and progress-fill visuals are not all implemented end to end.
-- **Local prototype hardware:** ESP-NOW uses unencrypted broadcast packets. The helper and firmware are intended for a trusted local demonstration, not a networked production fleet.
+```sh
+node tests/site.cjs
+node tests/browser.cjs
+node tests/install.cjs
+```
 
-## Voice and local data
-
-The helper keeps the xAI key outside the repository and uses Windows DPAPI for saved connection settings. If encrypted saving fails, the GUI reports that the connection is available only for that session. Extension pairing uses a separate connection code.
-
-Live voice sends microphone audio and relevant dashboard/tool results to xAI. Treat printer names, filenames, and spoken requests as information that may be shared with that provider. No key or paid voice session is needed for the simulated demo, basic matching, or hardware-only operation.
-
-## Project context
-
-Built for **HackGT 13** around the needs of shared makerspaces, including Georgia Tech's Invention Studio. The [Devpost write-up](https://devpost.com/software/printability) explains the motivation and longer-term vision; this README describes the implementation currently in this repository.
+The browser fixtures use sample data and isolated profiles. They do not confirm compatibility with a particular signed-in dashboard, physical installation or paid voice service. The local HTML preview needs the generated download alongside it. From a clean checkout, run `git archive --format=zip --output=printability-extension.zip HEAD:extension` to generate it.

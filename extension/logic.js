@@ -3,7 +3,7 @@ globalThis.FarmLightsLogic = (() => {
   function status(label, classes = '') {
     const clean = label.replace(/^(?:view printer log\s*[-–:]|printer status:)\s*/i, '').trim();
     // Parse a current status field, never an entire historical log.
-    if (/^(?:printing?\s+error|error|failed|failure)\b/i.test(clean)) return 'error';
+    if (/^(?:print(?:ing)?\s+error|error|failed|failure)\b/i.test(clean)) return 'error';
     if (/^not connected\b/i.test(clean)) return 'offline';
     const match = clean.match(/^(idle|ready|operational|heating|preheating|preparing|printing|paused|offline|finished|complete|error|disconnected)\b/i);
     let value = match?.[1]?.toLowerCase();
@@ -13,8 +13,7 @@ globalThis.FarmLightsLogic = (() => {
     return ['idle','heating','preparing','printing','paused','offline','finished','error'].includes(value) ? value : 'unknown';
   }
   function recommend(rows, material, color, blocked) {
-    return rows.filter(r => r.state === 'idle' && !r.ambiguous && !blocked(r)
-      && !(r.jobs || []).some(isCurrentJob)
+    return rows.filter(r => statusInfo(r).kind === 'idle' && !blocked(r)
       && matchesFilament(r,material,color))
       .sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
   }
@@ -81,14 +80,15 @@ globalThis.FarmLightsLogic = (() => {
     return s.replace(/\s+(BASIC|MATTE)$/,'');
   }
   function colorName(value) {
+    if(/^rgba\(.*?,\s*0(?:\.0+)?\s*\)$/i.test(value))return '';
     const rgb=String(value).match(/[\d.]+/g)?.slice(0,3).map(Number);
     if(!rgb||rgb.length!==3)return '';
     const [r,g,b]=rgb, max=Math.max(...rgb), min=Math.min(...rgb);
     if(max<65)return 'Black';
     if(min>215)return 'White';
     if(max-min<35)return 'Gray';
+    if(r>150&&g>=r*.32&&g<r*.78&&b<g*.75)return 'Orange';
     if(r>g*1.5&&r>b*1.5)return 'Red';
-    if(r>150&&g>65&&g<160&&b<90)return 'Orange';
     if(r>140&&g>140&&b<110)return 'Yellow';
     if(g>r*1.15&&g>b*1.1)return 'Green';
     if(b>r*1.15&&b>g*1.05)return 'Blue';
@@ -127,6 +127,8 @@ globalThis.FarmLightsLogic = (() => {
     const make=(kind,label,hint)=>({kind,label,hint});
     if(row.config?.broken||row.broken)return make('broken','Unavailable','');
     if(row.ambiguous)return make('unknown','Name unclear','');
+    if(row.hardwareUnknown)return make('unknown','Check switch','Light module offline. Check the printer in person.');
+    if(row.state==='idle'&&(row.jobs||[]).some(isCurrentJob))return make('unknown','Check status','An active job is still listed.');
     if(row.state==='error')return make('error','Unavailable','');
     if(row.state==='paused')return make('paused','Paused','');
     if(row.state==='offline')return make('offline','Offline','');
@@ -141,19 +143,26 @@ globalThis.FarmLightsLogic = (() => {
   // Back-compat for callers that still expect triage().
   function triage(row){const info=statusInfo(row);return {...info,rank:0,priority:'low',action:info.hint,reason:info.label};}
   function waitEstimate(row,buffer=5){
-    if(row.config?.broken||row.broken||row.ambiguous)return {minutes:null,label:'Unavailable'};
-    if(row.state==='idle'&&!(row.jobs||[]).some(isCurrentJob))return {minutes:0,label:'Available now'};
-    if(['printing','heating','preparing'].includes(row.state)&&Number.isFinite(row.minutes)&&row.minutes>=0){const minutes=Math.ceil(row.minutes);return {minutes,label:minutes===0?'Almost done':`${minutes} min left`};}
+    const info=statusInfo(row);
+    if(info.kind==='idle')return {minutes:0,label:'Available now'};
+    if(info.kind==='working'&&['printing','heating','preparing'].includes(row.state)&&Number.isFinite(row.minutes)&&row.minutes>=0){
+      const left=Math.ceil(row.minutes);
+      const collection=Number.isInteger(buffer)&&buffer>0?buffer:0;
+      // Zero time on the display does not mean the machine is idle.
+      if(!left&&!collection)return {minutes:null,label:'Almost done'};
+      const minutes=left+collection;
+      return {minutes,label:`~${minutes} min wait`,note:collection?`${left} min left + ${collection} min for collection`:`${left} min left`};
+    }
     if(row.state==='finished')return {minutes:null,label:'Ready to collect'};
     return {minutes:null,label:'No time left shown'};
   }
   function nextPrinter(rows,material,color,buffer=5){
-    const candidates=rows.filter(r=>!r.ambiguous&&!r.config?.broken&&!r.broken&&matchesFilament(r,material,color));
-    const timed=candidates.map(row=>({row,...waitEstimate(row,buffer)})).filter(x=>x.minutes!==null).sort((a,b)=>a.minutes-b.minutes||a.row.name.localeCompare(b.row.name));
-    return {next:timed[0]||null,unknown:candidates.filter(r=>waitEstimate(r,buffer).minutes===null).length};
+    const matches=matchingPrinters(rows,material,color,buffer);
+    const next=matches.find(item=>item.minutes!==null);
+    return {next:next?{row:next.row,...waitEstimate(next.row,buffer)}:null,unknown:matches.filter(item=>item.minutes===null).length};
   }
   function matchingPrinters(rows,material,color,buffer=5){
-    return rows.filter(r=>!r.ambiguous&&matchesFilament(r,material,color))
+    return rows.filter(r=>!r.ambiguous&&!r.config?.broken&&!r.broken&&!['error','offline'].includes(r.state)&&matchesFilament(r,material,color))
       .map(row=>({row,...waitEstimate(row,buffer),...statusInfo(row)}))
       .sort((a,b)=>{
         const am=a.minutes,bm=b.minutes;
@@ -193,7 +202,7 @@ globalThis.FarmLightsLogic = (() => {
   function lightCommands(rows,count=5,highlight='',effect=1,lightId=0){
     const palette={broken:[255,0,0],error:[255,0,0],paused:[255,120,0],offline:[110,0,180],unknown:[110,0,180],finished:[0,200,40],idle:[0,200,40],working:[0,70,255]};
     const fx=[0,1,2,3,4].includes(effect)?effect:1;
-    const n=Math.max(0,Math.min(5,count));
+    const n=Math.max(0,Math.min(6,count));
     let target=Number(lightId);
     if(!(target>=1&&target<=n)&&highlight){
       const picked=rows.find(r=>String(r.id||r.name)===String(highlight));

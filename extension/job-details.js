@@ -15,7 +15,7 @@ globalThis.PrintyJobs = (() => {
     const events = [];
     const pattern=/\[(\d{1,2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})\]\s*([\s\S]*?)(?=\[\d{1,2}:\d{2}\s+\d{2}\/\d{2}\/\d{4}\]|$)/g;
     for (const m of text.matchAll(pattern)) {
-      const message=m[6].split(/\n\s*(?:Close|Open in toolpath viewer)\s*(?:\n|$)/)[0].replace(/\s+/g,' ').trim();
+      const message=m[6].split(/\n\s*(?:Close|Pause|Resume|Open in toolpath viewer)\s*(?:\n|$)/)[0].replace(/\s+/g,' ').trim();
       const timestamp=`${m[3]}/${m[4]}/${m[5]} ${m[1]}:${m[2]}`;
       const order=Number(`${m[5]}${m[3]}${m[4]}${m[1].padStart(2,'0')}${m[2]}`);
       events.push({timestamp,order,message});

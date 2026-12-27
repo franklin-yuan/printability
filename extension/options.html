@@ -1,8 +1,39 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Printability · connection</title>
-<style>body{max-width:640px;margin:48px auto;padding:28px;font:16px/1.6 "Segoe UI",system-ui,sans-serif;color:#17382f;background:radial-gradient(ellipse at top,#e7f3ec,transparent 55%),#f4f7f5}h1{letter-spacing:-.6px;margin-bottom:8px}p,li{line-height:1.7}ol{padding-left:1.2em}label{display:block;margin:22px 0 8px;font-weight:650}input{display:block;box-sizing:border-box;width:100%;padding:12px;margin:8px 0;border:1px solid #c5d6cc;border-radius:12px;font:inherit}button{padding:12px 16px;border:0;border-radius:12px;background:#1b5646;color:white;cursor:pointer;font:inherit;font-weight:700}code{user-select:all;background:#e7f0ea;padding:2px 6px;border-radius:6px}#status{white-space:pre-wrap}</style>
-<h1>Printability connection</h1><p>This page only connects the local helper for USB lights and Printability Voice. Printer assignments and light setup are in the Printability panel’s <b>Settings</b> tab on the 3DPrinterOS Printers page.</p>
-<ol><li>Double-click <b>Start Printability.vbs</b> in the Printability helper folder.</li><li>Set the helper’s extension ID to <code id="extension-id"></code> and save. Add your xAI API key for Printability Voice.</li><li>Copy the helper’s connection code below.</li><li>For lights, connect the S3 USB port in the helper, then enable hardware in Printability Settings.</li></ol>
-<label>Connection code <input id="token" type="password" autocomplete="off" spellcheck="false"></label>
-<button id="save">Save and test connection</button><p id="status" role="status"></p>
-<p>Lights and local notifications are free of API calls. Printability Voice uses your xAI API account while connected. Start voice explicitly and stop it when finished. OpenAI is no longer used.</p>
-<script src="options.js"></script></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Connect the helper · Printability</title>
+  <link rel="stylesheet" href="setup.css">
+  <script defer src="options.js"></script>
+</head>
+<body>
+  <header>
+    <span class="label">Printability / Settings</span>
+    <h1>Connect the helper</h1>
+  </header>
+  <main>
+    <p>For wireless lights or voice, pair this browser with the helper on the same Windows computer. You can skip this step for printer search.</p>
+    <h2>Pair this extension</h2>
+    <ol>
+      <li>Open <b>Start Printability.vbs</b> in the <b>helper</b> folder.</li>
+      <li>Paste this extension ID into the helper and choose <b>Save connection</b>.
+        <code id="extension-id"></code>
+        <button id="copy">Copy extension ID</button>
+      </li>
+      <li>In the helper, choose <b>Copy connection code</b>. Paste it here and keep the helper open.</li>
+    </ol>
+    <form>
+      <label for="token">Connection code</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" required>
+      <button class="primary" id="save">Test and save connection</button>
+    </form>
+    <p id="status" role="status"></p>
+    <hr>
+    <h2>After pairing</h2>
+    <p><b>Lights</b> · Connect the USB gateway in the helper. Open Printability’s Settings on the <a href="https://cloud.3dprinteros.com/#/printers" target="_blank" rel="noopener">Printers page</a> to assign each light.</p>
+    <p><b>Voice</b> · Add your xAI API key in the helper only. Live voice sessions use your paid xAI account. Lights and printer search do not use voice credits.</p>
+    <a href="https://github.com/franklin-yuan/printability#optional-local-helper" target="_blank" rel="noopener">Helper setup guide ↗</a>
+  </main>
+</body>
+</html>

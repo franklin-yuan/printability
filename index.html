@@ -7,17 +7,20 @@
 <meta name="theme-color" content="#101a23">
 <meta name="description" content="How a Chrome extension and wireless lights help students find a free 3D printer at Georgia Tech’s Invention Studio. A HackGT 13 prototype.">
 <meta property="og:image" content="https://printability.tech/printability-farm.webp">
+<meta property="og:title" content="Printability · From the dashboard to the printer">
+<meta property="og:description" content="A Chrome extension and wireless status lights built for Georgia Tech’s Invention Studio at HackGT 13.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="home.css">
 <script defer src="home.js"></script>
 </head>
 <body>
 <header>
 <a class="brand" href="./"><svg width="28" height="30" viewBox="0 0 34 36" aria-hidden="true"><path fill="currentColor" d="M1 9 17 1l16 8-16 8zM1 14l16 8 16-8v6l-16 8-16-8zM1 25l16 8 16-8v4l-16 7-16-7z"/></svg>Printability</a>
-<nav><a href="#workflow">How it works</a><a href="#hardware">Hardware</a><a href="https://github.com/franklin-yuan/printability">GitHub ↗</a></nav>
+<nav><a href="#workflow">How it works</a><a href="#hardware">Hardware</a><a href="#setup">Setup</a><a href="https://github.com/franklin-yuan/printability">GitHub ↗</a></nav>
 </header>
 <main>
 <section class="hero">
-<img src="printability-farm.webp" alt="Two rows of 3D printers on orange shelving in the Invention Studio">
+<img fetchpriority="high" src="printability-farm.webp" alt="Two rows of 3D printers on orange shelving in the Invention Studio">
 <div class="intro">
 <small>Georgia Tech &nbsp; / &nbsp; HackGT 13</small>
 <h1>Printability</h1>
@@ -27,22 +30,34 @@
 </section>
 <section class="context">
 <small>Invention Studio<br>Atlanta, GA</small>
-<p>When a whole wall of printers looks the same, a machine name on a screen only gets you halfway there. We built a Chrome extension that pairs the Invention Studio’s printer dashboard with wireless lights on the racks.</p>
+<p>When a whole wall of printers looks the same, a name on a screen only gets you halfway there. At Georgia Tech’s Invention Studio, we paired the 3DPrinterOS dashboard with wireless lights on the racks.</p>
 </section>
 <section id="workflow">
-<small>Finding a printer</small>
-<h2>“I need blue PLA.”</h2>
-<div class="steps">
-<article><small>01 / Search</small><h3>Check the spools</h3><p>Choose a material and color or ask by voice. Printability reads the 3DPrinterOS dashboard and looks for a single spool that matches both.</p></article>
-<article><small>02 / Availability</small><h3>See the wait</h3><p>Idle machines come first. If the only match is busy, you can check the time left on its current job. Printers marked out of service drop out of the results.</p></article>
-<article><small>03 / Location</small><h3>Flash the light</h3><p>Select a printer to flash its LED strip. Once you find it, check the plate, nozzle and filament. You still start the print yourself in 3DPrinterOS.</p></article>
+<div>
+<small>Chrome extension</small>
+<h2>Finding a printer</h2>
+<p>Choose the plastic and color you need, or ask by voice. The extension checks each loaded spool on the Printers page. Compare two requests in the same lab.</p>
+<div id="requests" role="group" aria-label="Compare filament requests" hidden>
+<button type="button" aria-pressed="true">Blue PLA</button>
+<button type="button" aria-pressed="false">Red PLA</button>
+</div>
+<div aria-live="polite">
+<article><h3>Crane is free</h3><p>Crane has blue PLA in slot 1. Select <b>Show printer</b> to highlight its row on the dashboard and flash light 1 on the rack.</p></article>
+<article hidden><h3>Heron is busy</h3><p>Heron has red PLA. Job Details reports 23 minutes left. With five minutes for someone to collect their part, the estimated wait is 28 minutes.</p></article>
+</div>
+<p class="note">Check the bed, nozzle and filament in person. You start the print yourself in 3DPrinterOS.</p>
+</div>
+<div class="screens">
+<img src="panel-ready.png" width="358" height="614" alt="Printability finds blue PLA on Crane and offers to flash light 1.">
+<img src="panel-wait.png" width="358" height="595" alt="Printability estimates a 28-minute wait for red PLA on Heron." hidden>
+<small>Extension screenshot · sample data</small>
 </div>
 </section>
 <section id="hardware">
 <div class="copy"><small>Hardware</small><h2>On the rack</h2>
-<p>A USB gateway sends status updates to five wireless modules. Each has eight LEDs and a physical switch inside a laser-cut enclosure.</p>
+<p>One USB gateway can update six wireless modules. Each has eight LEDs and a physical switch inside a laser-cut enclosure.</p>
 <p>Flip the switch when a printer breaks. Its light turns red and the module reports the fault back to the extension.</p>
-<ul><li>Free</li><li>Printing</li><li>Paused</li><li>Out of service</li><li>Offline</li></ul>
+<ul><li>Idle or finished</li><li>Printing</li><li>Paused</li><li>Fault</li><li>Offline or unknown</li></ul>
 </div>
 <div class="gallery">
 <figure><a href="printability-hub.webp"><img src="printability-hub.webp" alt="LED strip and switch mounted next to the orange gateway enclosure"></a><figcaption>01 / 03 &nbsp; Gateway and status light</figcaption></figure>
@@ -51,10 +66,22 @@
 <div id="controls" hidden><button aria-label="Previous photo">←</button><button aria-label="Next photo">→</button></div>
 </div>
 </section>
-<section class="build">
-<div><small>Open source</small><h2>Build your own</h2>
-<p>Start with the Chrome extension and a 3DPrinterOS account. For physical lights, add the Python helper, an ESP32-S3 gateway and ESP32-C3 modules.</p></div>
-<div class="links"><a class="action" href="https://github.com/franklin-yuan/printability#extension-setup">Extension setup <span>↗</span></a>
+<section class="build" id="setup">
+<div><small>Setup / Desktop Chrome</small><h2>Use it in your lab</h2>
+<p>Printer search needs a 3DPrinterOS account with access to a printer fleet. Lights and voice are optional.</p>
+<details>
+<summary>How to install the extension</summary>
+<ol>
+<li>Download the ZIP and extract it to a folder you’ll keep.</li>
+<li>Open <code>chrome://extensions</code> and enable <b>Developer mode</b>.</li>
+<li>Click <b>Load unpacked</b> and choose the folder containing <code>manifest.json</code>.</li>
+<li>Sign in to <a href="https://cloud.3dprinteros.com/#/printers">3DPrinterOS ↗</a> and refresh the Printers page. Look for Printability in the top right.</li>
+</ol>
+<p class="note">This is a HackGT prototype. It reads the printer and file information on your dashboard. Live voice requires the local helper and a paid xAI account.</p>
+</details>
+</div>
+<div class="links"><a class="action download" href="printability-extension.zip" download>Extension ZIP <span>↓</span></a>
+<a class="action" href="https://github.com/franklin-yuan/printability#optional-local-helper">Helper setup <span>↗</span></a>
 <a class="action" href="https://github.com/franklin-yuan/printability/tree/main/firmware">Hardware guide <span>↗</span></a></div>
 </section>
 </main>

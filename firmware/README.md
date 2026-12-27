@@ -1,6 +1,6 @@
-# Printability lights (demo): ESP32-S3 gateway and six ESP32-C3 modules
+# Printability lights
 
-The S3 stays on USB and talks to the helper. It does not drive LEDs. Each light module is an ESP32-C3 with a fixed demo ID:
+The S3 stays on USB and talks to the helper. It does not drive LEDs. Each light module is an ESP32-C3 with a fixed ID:
 
 - Switch on **GPIO4**, other side to GND. Closed means that printer is down.
 - Eight **WS2812** LEDs, data in on **GPIO2**.
@@ -44,7 +44,6 @@ Reflash the S3 and every C3 together. They share protocol version 4.
 | Green | Idle or finished |
 | Blue | Printing, heating, or preparing |
 | Amber | Paused, cause not established |
-| Teal | Recoverable pause (for example filament) |
 | Red | Fault, or the module switch is closed |
 | Purple | Offline / no recent color command |
 | Off | Light number not assigned to exactly one printer |

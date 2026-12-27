@@ -1,8 +1,8 @@
-chrome.notifications.clear('printy-farm-update').catch(()=>{});
 let startupError='';
 chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'}).catch(e=>{startupError=e.message||'Storage initialization failed.';});
-async function helper(type,payload){
- const {printyConnection}=await chrome.storage.local.get('printyConnection');if(!printyConnection?.token)throw Error('Connect the local helper in Printability connection settings.');
+async function helper(type,payload,candidate){
+ const printyConnection=candidate || (await chrome.storage.local.get('printyConnection')).printyConnection;
+ if(!printyConnection?.token)throw Error('Connect the local helper in Printability connection settings.');
  const r=await fetch(`http://127.0.0.1:8765/${type}`,{method:type==='health'?'GET':'POST',headers:{Authorization:`Bearer ${printyConnection.token}`,'Content-Type':'application/json'},...(type==='hardware'?{body:JSON.stringify(payload)}:{}),signal:AbortSignal.timeout(type==='hardware'?5000:25000)});
  const data=await r.json();if(!r.ok)throw Error(data.error||'Helper request failed.');return {ok:true,...data};
 }
@@ -13,6 +13,7 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
  if(m.type==='open-voice'&&page){const opening=chrome.sidePanel.open({tabId:sender.tab.id});Promise.all([opening,chrome.storage.session.set({voiceSource:sender.tab.id})]).then(()=>reply({ok:true})).catch(e=>reply({ok:false,error:'Could not open Printability Voice: '+(e.message||'Refresh the dashboard and try again.')}));return true;}
  (async()=>{
  if(m.type==='worker-status')return {ok:!startupError,error:startupError,version:chrome.runtime.getManifest().version};
+ if(m.type==='test-connection'&&extension&&sender.url===chrome.runtime.getURL('options.html'))return helper('health',null,{token:m.token});
  if(m.type==='select-voice-source'&&extension){const tab=await chrome.tabs.get(m.tabId);if(!tab.url?.startsWith('https://cloud.3dprinteros.com/'))throw Error('Select the printer dashboard.');await chrome.storage.session.set({voiceSource:tab.id});return {ok:true};}
  if(m.type==='open-options'){await chrome.runtime.openOptionsPage();return {ok:true};}
  if(['get-settings','save-settings'].includes(m.type)){if(!/^farm-lights:3dprinteros:v1$/.test(m.key))throw Error('Invalid settings key.');if(m.type==='save-settings'){await chrome.storage.local.set({[m.key]:m.value});return {ok:true};}return {ok:true,value:(await chrome.storage.local.get(m.key))[m.key]};}

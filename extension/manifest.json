@@ -1,11 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Printability \u2014 3DPrinterOS Companion",
-  "version": "0.13.0",
-  "description": "Find a free printer, see the wait, talk to Printability Voice, and spot machines with status lights.",
+  "name": "Printability — 3DPrinterOS Companion",
+  "version": "0.14.0",
+  "description": "Find available 3DPrinterOS printers by material and color, inspect files, and locate a machine with wireless lights.",
   "permissions": [
     "storage",
-    "notifications",
     "sidePanel"
   ],
   "host_permissions": [
@@ -41,14 +40,7 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' http://127.0.0.1:8765 wss://api.x.ai"
   },
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "voice.html"
-      ],
-      "matches": [
-        "https://cloud.3dprinteros.com/*"
-      ]
-    }
-  ]
+  "icons": {
+    "128": "icon.png"
+  }
 }

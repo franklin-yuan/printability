@@ -1,28 +1,29 @@
-# Printability — for people using the print space
+# Printability for 3DPrinterOS
 
-Printability is a 3DPrinterOS companion that helps **you** find a free printer, see how long to wait, talk to Printability Voice, and spot the machine with status lights. It is not a staff fault-monitoring console.
+[Project walkthrough](https://printability.tech/) · [Source and hardware setup](https://github.com/franklin-yuan/printability)
 
-## Wireless lights
+## Load the extension
 
-USB helper + ESP32-S3 gateway and six XIAO ESP32-C3 modules (ESP-NOW). Modules are flashed with fixed IDs **1–6** (no pairing). Closing the physical switch marks that printer out of service (red). Status colors: green free/ready, blue busy, orange paused, red down/error, purple offline. Highlighting a printer in the panel flashes its light so you can find it on the floor.
+Open `chrome://extensions` in desktop Chrome and enable **Developer mode**. Choose **Load unpacked** and select this folder. Sign in to [3DPrinterOS](https://cloud.3dprinteros.com/#/printers) and refresh the Printers page.
 
-Enable lights in the panel **Settings** after connecting the helper. Hardware is off by default.
+## Find a machine
 
-## Panel tabs
+- **Find a printer** checks color and material on the same spool. **Show printer** minimizes the panel and outlines the original printer row. Reopen the panel and choose **Clear** to remove the outline.
+- **Matching** shows the eligible machines, including busy machines. When a printer is running, open its Job Details to read the time left. The default estimate includes five minutes for part collection. Change this in **Settings**.
+- **Browse files** searches the loaded file rows across printers. **Details** opens that file on the original page. Stored files are not a queue.
+- **Settings** lets you mark a printer out of service, change recent-file and collection times, or enter manual filament data for machines without spool readings.
 
-- **Find a printer:** pick material/color, see the soonest matching wait, open Voice, jump to that printer.
-- **Matching:** list of printers that match your filament filters with status and wait.
-- **Settings:** collection buffer, light assignments (1–6), mark a printer out of service, fallback filament if AMS is missing.
+## Optional features
 
-## Voice
+The Windows helper connects USB lights and live voice. Use **Connection settings** in the toolbar popup to pair it. The [setup guide](https://github.com/franklin-yuan/printability#optional-local-helper) covers the helper and gateway.
 
-Say what you want to print with. Voice finds a matching free printer, can prepare a **review-only** card (it never presses Start), and can highlight/flash a light. Requires the local helper and your xAI API key.
+**Lights** use fixed module IDs 1–6. Each printer can have one assigned light. A closed physical switch overrides the dashboard and excludes the printer. If a module is offline, check it before relying on that printer.
 
-## Install
+**Voice** uses a paid xAI account. Starting a session sends audio and relevant printer and file data to xAI. Use **Stop** to end the connection. Printability can prepare a review. You always start prints from 3DPrinterOS.
 
-1. Load `extension/` as an unpacked Chrome extension.
-2. Open https://cloud.3dprinteros.com/#/printers and sign in.
-3. Start the Printability helper, paste the extension ID, connect USB for lights, add xAI key for Voice.
-4. Reload the extension and refresh the dashboard after updates.
+## Troubleshooting
 
-Out-of-service flags (checkbox or physical switch) exclude a printer from recommendations and light it red so you skip it.
+- **No panel.** Refresh the Printers page after loading or updating the extension. The panel stays hidden on unrelated pages.
+- **No matches.** Clear the filters, check whether the dashboard has loaded the printer rows and check out-of-service flags. A manual entry is only used when the spool reader has no data.
+- **Lights unavailable.** Check the USB port and connection code in the helper, then close other tabs that might be controlling the gateway.
+- **Can't connect.** If the unpacked extension moved, verify its ID again in the helper. Never put an API key into Chrome’s connection-code field.
