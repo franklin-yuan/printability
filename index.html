@@ -27,16 +27,17 @@
 <p>Find a free 3D printer with the right filament. Follow the light to the machine.</p>
 <a class="action" href="#workflow">How it works <span>↓</span></a>
 </div>
+<button type="button" id="see-rack" aria-label="View the full printer rack photo" hidden><svg viewBox="0 0 24 24" height="22" width="22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/></svg></button>
 </section>
 <section class="context">
 <small>Invention Studio<br>Atlanta, GA</small>
-<p>When a whole wall of printers looks the same, a name on a screen only gets you halfway there. At Georgia Tech’s Invention Studio, we paired the 3DPrinterOS dashboard with wireless lights on the racks.</p>
+<p>When a whole wall of printers looks the same, a name on a screen only gets you halfway there. We built a Chrome extension that pairs the 3DPrinterOS dashboard with wireless lights at Georgia Tech’s Invention Studio.</p>
 </section>
 <section id="workflow">
 <div>
 <small>Chrome extension</small>
 <h2>Finding a printer</h2>
-<p>Choose the plastic and color you need, or ask by voice. The extension checks each loaded spool on the Printers page. Compare two requests in the same lab.</p>
+<p>Choose a material and color, or ask by voice. The extension checks that both match the same spool. Compare two requests for PLA, a common printing plastic.</p>
 <div id="requests" role="group" aria-label="Compare filament requests" hidden>
 <button type="button" aria-pressed="true">Blue PLA</button>
 <button type="button" aria-pressed="false">Red PLA</button>
@@ -55,13 +56,13 @@
 </section>
 <section id="hardware">
 <div class="copy"><small>Hardware</small><h2>On the rack</h2>
-<p>One USB gateway can update six wireless modules. Each has eight LEDs and a physical switch inside a laser-cut enclosure.</p>
-<p>Flip the switch when a printer breaks. Its light turns red and the module reports the fault back to the extension.</p>
+<p>The computer sends printer updates over USB to a single gateway. It can relay them wirelessly to six small boxes, each with eight LEDs and a switch.</p>
+<p>Flip the switch to flag a broken printer. The light turns red immediately, even if the computer is offline. When the gateway receives the signal, the extension stops suggesting that printer.</p>
 <ul><li>Idle or finished</li><li>Printing</li><li>Paused</li><li>Fault</li><li>Offline or unknown</li></ul>
 </div>
 <div class="gallery">
 <figure><a href="printability-hub.webp"><img src="printability-hub.webp" alt="LED strip and switch mounted next to the orange gateway enclosure"></a><figcaption>01 / 03 &nbsp; Gateway and status light</figcaption></figure>
-<figure><a href="printability-module.webp"><img loading="lazy" src="printability-module.webp" alt="Eight illuminated LEDs and a switch on the front of a module"></a><figcaption>02 / 03 &nbsp; Printer module</figcaption></figure>
+<figure><a href="printability-module.webp"><img loading="lazy" src="printability-module.webp" alt="Eight illuminated LEDs and a switch on the front of a module"></a><figcaption>02 / 03 &nbsp; Laser-cut module</figcaption></figure>
 <figure><a href="printability-inside.webp"><img loading="lazy" src="printability-inside.webp" alt="ESP32-C3 board and wiring inside the wooden housing"></a><figcaption>03 / 03 &nbsp; Inside the enclosure</figcaption></figure>
 <div id="controls" hidden><button aria-label="Previous photo">←</button><button aria-label="Next photo">→</button></div>
 </div>
@@ -86,5 +87,14 @@
 </section>
 </main>
 <footer><a href="https://www.franklin-yuan.com/project-page/printability/">Franklin Yuan ↗</a><a href="https://devpost.com/software/printability">Project on Devpost ↗</a></footer>
+<dialog id="viewer" aria-label="Invention Studio photos">
+  <button type="button" id="close-viewer" aria-label="Close photo" autofocus>×</button>
+  <img alt="">
+  <div class="photo-nav">
+    <button type="button" aria-label="Previous expanded photo">←</button>
+    <small aria-live="polite"></small>
+    <button type="button" aria-label="Next expanded photo">→</button>
+  </div>
+</dialog>
 </body>
 </html>

@@ -91,3 +91,16 @@ ol li:before{display:none}
 code{overflow-wrap:anywhere;font-size:.9em}
 :focus-visible{outline:3px solid #ffb584;outline-offset:3px}
 @media(max-width:360px){nav a:nth-child(3){display:none}footer{font-size:11px}#requests button{font-size:14px}.action{gap:8px}}
+
+#see-rack,#close-viewer{position:absolute;right:16px;top:16px;background:#101a23aa;font-size:26px}
+#see-rack:hover,#close-viewer:hover{background:#283f54}
+#see-rack svg{display:block;margin:auto}
+.gallery a{display:block;cursor:zoom-in}
+body:has(#viewer[open]){overflow:hidden}
+#viewer{width:min(1000px,96vw);border:1px solid var(--line);background:var(--paper);padding:0;color:inherit;max-height:96dvh}
+#viewer::backdrop{background:#050b11dd;backdrop-filter:blur(10px)}
+#viewer img{display:block;width:100%;height:min(72dvh,740px);object-fit:contain;background:#070e15}
+.photo-nav{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px}
+.photo-nav button{flex:none}
+.photo-nav small{text-align:center}
+@media(max-width:560px){#viewer img{height:64dvh}.photo-nav{padding:10px;gap:10px}}

@@ -28,6 +28,11 @@ async function test(){
       await page.evaluate(()=>window.scrollTo(0,0));
       assert.equal(await page.title(),'Printability · Georgia Tech Invention Studio');
       await page.locator('.hero img').evaluate(image=>image.decode());
+      await page.locator('#see-rack').click();
+      await page.locator('#viewer img').evaluate(img=>img.decode());
+      await page.keyboard.press('ArrowRight');
+      assert.match(await page.innerText('#viewer small'),/ESP32-S3/);
+      await page.keyboard.press('Escape');
       await page.locator('.hero .action').click();
       for(const [color,name] of [['Red','Heron'],['Blue','Crane']]){
         await page.getByRole('button',{name:color+' PLA'}).click();
@@ -41,6 +46,11 @@ async function test(){
         await page.locator('figure:visible img').evaluate(i=>i.decode());
         assert.ok((await page.innerText('figure:visible')).includes('0'+n));
       }
+      await page.locator('figure:visible a').click();
+      await page.getByLabel('Previous expanded photo').click();
+      assert.match(await page.innerText('#viewer small'),/Invention Studio/);
+      await page.getByLabel('Close photo').click();
+      assert.equal(await page.locator('dialog:visible').count(),0);
       await page.getByLabel('Previous photo').press('ArrowLeft');
       assert.match(await page.innerText('figure:visible'),/03 \/ 03/);
       await page.getByLabel('Next photo').click();
